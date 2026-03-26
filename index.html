@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jobs da Região Pro - Conectando Talentos</title>
+    <!-- Tailwind CSS para Estilização Futurista -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React e Babel para rodar JSX no VS Code/Navegador -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #020617;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+
+        .glass {
+            background: rgba(30, 41, 59, 0.5);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .neo-glow {
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.15);
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3b82f6;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+        
+        // Dados Iniciais (Simulando uma Base de Dados)
+        const initialPosts = [
+            { id: 1, author: "Ana Silva", role: "Gestora de RH", text: "Estamos buscando talentos na área de tecnologia para expansão regional! Quem tiver interesse em Cloud, mande DM.", date: "2h atrás" },
+            { id: 2, author: "Carlos Tech", role: "Dev Senior", text: "Acabei de concluir minha certificação em Cloud Computing. Aberto a novas conexões e projetos!", date: "5h atrás" }
+        ];
+
+        const initialJobs = [
+            { id: 'j1', title: "Analista de Dados Senior", company: "GlobalTech", location: "Lisboa, PT", education: "Mestrado/Doutorado", category: "Complexo", description: "Análise de modelos preditivos e gestão de Big Data.", salary: "4.500€", icon: "database" },
+            { id: 'j2', title: "Assistente Administrativo", company: "Local Store", location: "Porto, PT", education: "Ensino Médio", category: "Comum", description: "Suporte operacional, atendimento e gestão de documentos.", salary: "1.200€", icon: "file-text" },
+            { id: 'j3', title: "Engenheiro de Software", company: "SkyNet", location: "Remoto", education: "Licenciatura", category: "Complexo", description: "Desenvolvimento de microserviços em Node.js e React.", salary: "3.800€", icon: "code" }
+        ];
+
+        // --- Componentes de UI ---
+        const Icon = ({ name, size = 20, className = "" }) => {
+            return <i data-lucide={name} className={`${className}`} style={{ width: size, height: size }}></i>;
+        };
+
+        const Badge = ({ children, variant = "default" }) => {
+            const styles = {
+                default: "bg-slate-800 text-slate-400",
+                success: "bg-emerald-500/20 text-emerald-400",
+                primary: "bg-blue-500/20 text-blue-400",
+                purple: "bg-purple-500/20 text-purple-400"
+            };
+            return (
+                <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${styles[variant]}`}>
+                    {children}
+                </span>
+            );
+        };
+
+        // --- Aplicação Principal ---
+        function App() {
+            const [activeTab, setActiveTab] = useState('feed');
+            const [posts, setPosts] = useState(initialPosts);
+            const [jobs, setJobs] = useState(initialJobs);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [eduFilter, setEduFilter] = useState('');
+            const [catFilter, setCatFilter] = useState('todos');
+            const [appliedJobs, setAppliedJobs] = useState(new Set());
+            const [showModal, setShowModal] = useState(false);
+            const [toast, setToast] = useState(null);
+            
+            // Estados para novos inputs
+            const [newPostContent, setNewPostContent] = useState('');
+            const [newJob, setNewJob] = useState({ title: '', company: '', location: '', education: 'Ensino Médio', category: 'Comum', description: '', icon: 'briefcase' });
+
+            useEffect(() => {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }, [activeTab, searchTerm, eduFilter, catFilter, showModal, posts, jobs]);
+
+            const showNotification = (msg) => {
+                setToast(msg);
+                setTimeout(() => setToast(null), 3000);
+            };
+
+            // Lógica de Postagem
+            const handleCreatePost = () => {
+                if (!newPostContent.trim()) return;
+                const post = {
+                    id: Date.now(),
+                    author: "Usuário Logado",
+                    role: "Candidato Pro",
+                    text: newPostContent,
+                    date: "Agora"
+                };
+                setPosts([post, ...posts]);
+                setNewPostContent('');
+                showNotification("Postagem publicada com sucesso!");
+            };
+
+            // Lógica de Criação de Vaga
+            const handleCreateJob = () => {
+                if (!newJob.title || !newJob.company) {
+                    showNotification("Preencha o título e a empresa!");
+                    return;
+                }
+                const jobToAdd = { ...newJob, id: 'j' + Date.now() };
+                setJobs([jobToAdd, ...jobs]);
+                setShowModal(false);
+                setNewJob({ title: '', company: '', location: '', education: 'Ensino Médio', category: 'Comum', description: '', icon: 'briefcase' });
+                showNotification("Vaga anunciada para a comunidade!");
+            };
+
+            const filteredJobs = useMemo(() => {
+                return jobs.filter(job => {
+                    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                                          job.company.toLowerCase().includes(searchTerm.toLowerCase());
+                    const matchesEdu = !eduFilter || job.education === eduFilter;
+                    const matchesCat = catFilter === 'todos' || job.category === catFilter;
+                    return matchesSearch && matchesEdu && matchesCat;
+                });
+            }, [searchTerm, eduFilter, catFilter, jobs]);
+
+            const handleApply = (id) => {
+                const newApps = new Set(appliedJobs);
+                newApps.add(id);
+                setAppliedJobs(newApps);
+                showNotification("Sua candidatura foi enviada com sucesso!");
+            };
+
+            return (
+                <div className="min-h-screen pb-20 lg:pb-0">
+                    {/* Background decorativo */}
+                    <div className="fixed inset-0 pointer-events-none -z-10">
+                        <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/10 blur-[120px] rounded-full animate-pulse"></div>
+                        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-indigo-600/10 blur-[120px] rounded-full animate-pulse"></div>
+                    </div>
+
+                    {/* Header */}
+                    <header className="sticky top-0 z-50 glass border-b border-white/5 px-6 py-4">
+                        <div className="max-w-7xl mx-auto flex items-center justify-between">
+                            <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setActiveTab('feed')}>
+                                <div className="bg-blue-600 p-2 rounded-xl shadow-lg shadow-blue-600/30">
+                                    <Icon name="cpu" className="text-white" />
+                                </div>
+                                <h1 className="text-xl font-black tracking-tighter hidden sm:block uppercase">Jobs <span className="text-blue-500 font-normal">Região</span></h1>
+                            </div>
+
+                            <div className="flex-1 max-w-md mx-6">
+                                <div className="relative">
+                                    <Icon name="search" size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
+                                    <input 
+                                        type="text" 
+                                        placeholder="Buscar cargo ou empresa..."
+                                        className="w-full bg-slate-900/50 border border-white/5 rounded-2xl py-2 pl-12 pr-4 text-sm outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex items-center space-x-4">
+                                <button 
+                                    onClick={() => setActiveTab('feed')}
+                                    className={`p-2 rounded-xl transition-all ${activeTab === 'feed' ? 'text-blue-400 bg-blue-400/10' : 'text-slate-400 hover:text-white'}`}>
+                                    <Icon name="home" />
+                                </button>
+                                <button 
+                                    onClick={() => setActiveTab('jobs')}
+                                    className={`p-2 rounded-xl transition-all ${activeTab === 'jobs' ? 'text-blue-400 bg-blue-400/10' : 'text-slate-400 hover:text-white'}`}>
+                                    <Icon name="briefcase" />
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 p-6">
+                        {/* Perfil Sidebar */}
+                        <aside className="hidden lg:block lg:col-span-3 space-y-6">
+                            <div className="glass p-6 rounded-[2.5rem] neo-glow text-center">
+                                <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-3xl mb-4 mx-auto flex items-center justify-center shadow-xl">
+                                    <Icon name="user" size={40} className="text-white" />
+                                </div>
+                                <h2 className="font-bold text-lg">Seu Nome</h2>
+                                <p className="text-xs text-slate-500 mb-6 uppercase tracking-widest">Candidato Verificado</p>
+                                
+                                <div className="space-y-3 pt-6 border-t border-white/5 text-left">
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-slate-500">Visualizações</span>
+                                        <span className="text-blue-400 font-bold">142</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-slate-500">Candidaturas</span>
+                                        <span className="text-blue-400 font-bold">{appliedJobs.size}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </aside>
+
+                        {/* Área Principal */}
+                        <section className="col-span-1 lg:col-span-6 space-y-6 animate-fade-in">
+                            {activeTab === 'feed' ? (
+                                <>
+                                    <div className="glass p-5 rounded-3xl">
+                                        <div className="flex space-x-4">
+                                            <div className="w-10 h-10 rounded-xl bg-slate-800 flex-shrink-0 flex items-center justify-center"><Icon name="user" /></div>
+                                            <textarea 
+                                                value={newPostContent}
+                                                onChange={(e) => setNewPostContent(e.target.value)}
+                                                placeholder="Compartilhe uma novidade profissional..." 
+                                                className="w-full bg-transparent border-none focus:ring-0 resize-none py-2 text-sm min-h-[80px]"
+                                            ></textarea>
+                                        </div>
+                                        <div className="flex justify-end mt-2 pt-3 border-t border-white/5">
+                                            <button 
+                                                onClick={handleCreatePost}
+                                                className="bg-blue-600 px-6 py-2 rounded-xl text-sm font-bold hover:bg-blue-500 transition-colors shadow-lg shadow-blue-600/20"
+                                            >
+                                                Publicar
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {posts.map(post => (
+                                        <div key={post.id} className="glass p-6 rounded-[2rem] hover:border-white/20 transition-all group">
+                                            <div className="flex items-center justify-between mb-4">
+                                                <div className="flex items-center space-x-3">
+                                                    <div className="w-10 h-10 rounded-xl bg-slate-900 border border-white/5 flex items-center justify-center">
+                                                        <Icon name="user" className="text-slate-500" />
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="font-bold text-sm">{post.author}</h4>
+                                                        <p className="text-[10px] text-blue-500 uppercase font-black tracking-widest">{post.role}</p>
+                                                    </div>
+                                                </div>
+                                                <span className="text-[10px] text-slate-500 font-bold">{post.date}</span>
+                                            </div>
+                                            <p className="text-slate-300 text-sm leading-relaxed">{post.text}</p>
+                                            <div className="mt-6 pt-4 border-t border-white/5 flex space-x-6">
+                                                <button className="flex items-center text-xs text-slate-500 hover:text-blue-400 transition-colors">
+                                                    <Icon name="heart" size={14} className="mr-2" /> Curtir
+                                                </button>
+                                                <button className="flex items-center text-xs text-slate-500 hover:text-blue-400 transition-colors">
+                                                    <Icon name="message-square" size={14} className="mr-2" /> Comentar
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </>
+                            ) : (
+                                <>
+                                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
+                                        <h2 className="text-2xl font-black uppercase tracking-tighter">Vagas Disponíveis</h2>
+                                        <button 
+                                            onClick={() => setShowModal(true)} 
+                                            className="bg-white text-slate-900 px-5 py-2 rounded-xl font-bold text-xs uppercase hover:bg-blue-400 hover:text-white transition-all shadow-xl"
+                                        >
+                                            Anunciar Vaga
+                                        </button>
+                                    </div>
+
+                                    <div className="glass p-4 rounded-3xl grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] uppercase font-black text-slate-500 ml-2">Escolaridade</label>
+                                            <select 
+                                                value={eduFilter} 
+                                                onChange={e => setEduFilter(e.target.value)}
+                                                className="w-full bg-slate-900/50 border border-white/5 rounded-xl text-xs font-bold p-3 outline-none focus:ring-1 focus:ring-blue-500">
+                                                <option value="">Qualquer Formação</option>
+                                                <option>Ensino Médio</option>
+                                                <option>Licenciatura</option>
+                                                <option>Mestrado/Doutorado</option>
+                                            </select>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] uppercase font-black text-slate-500 ml-2">Nível</label>
+                                            <select 
+                                                value={catFilter} 
+                                                onChange={e => setCatFilter(e.target.value)}
+                                                className="w-full bg-slate-900/50 border border-white/5 rounded-xl text-xs font-bold p-3 outline-none focus:ring-1 focus:ring-blue-500">
+                                                <option value="todos">Qualquer Categoria</option>
+                                                <option value="Comum">Comum (Operacional)</option>
+                                                <option value="Complexo">Complexo (Especialista)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    {filteredJobs.length > 0 ? (
+                                        <div className="space-y-4">
+                                            {filteredJobs.map(job => (
+                                                <div key={job.id} className="glass p-6 rounded-[2.5rem] group hover:border-blue-500/30 transition-all animate-fade-in">
+                                                    <div className="flex items-start gap-5">
+                                                        <div className="w-14 h-14 bg-slate-900 rounded-2xl flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform border border-white/5 shadow-inner">
+                                                            <Icon name={job.icon || "briefcase"} size={28} />
+                                                        </div>
+                                                        <div className="flex-1">
+                                                            <div className="flex justify-between items-start mb-1">
+                                                                <h3 className="font-bold text-lg group-hover:text-blue-400 transition-colors leading-tight">{job.title}</h3>
+                                                                <Badge variant={job.category === 'Complexo' ? 'purple' : 'success'}>{job.category}</Badge>
+                                                            </div>
+                                                            <p className="text-slate-400 text-sm font-bold mb-4">{job.company}</p>
+                                                            
+                                                            <div className="flex flex-wrap gap-2 mb-4">
+                                                                <span className="bg-white/5 px-3 py-1 rounded-lg text-[10px] text-slate-500 border border-white/5 flex items-center">
+                                                                    <Icon name="map-pin" size={10} className="mr-1" /> {job.location}
+                                                                </span>
+                                                                <span className="bg-white/5 px-3 py-1 rounded-lg text-[10px] text-slate-500 border border-white/5 flex items-center">
+                                                                    <Icon name="graduation-cap" size={10} className="mr-1" /> {job.education}
+                                                                </span>
+                                                                <span className="bg-blue-500/10 px-3 py-1 rounded-lg text-[10px] text-blue-400 border border-blue-500/10 font-bold">
+                                                                    {job.salary}
+                                                                </span>
+                                                            </div>
+
+                                                            <p className="text-xs text-slate-400 mb-6 leading-relaxed line-clamp-2">{job.description}</p>
+
+                                                            <button 
+                                                                onClick={() => handleApply(job.id)}
+                                                                disabled={appliedJobs.has(job.id)}
+                                                                className={`w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                                                                    appliedJobs.has(job.id) 
+                                                                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
+                                                                    : 'bg-white text-slate-950 hover:bg-blue-600 hover:text-white shadow-lg'
+                                                                }`}>
+                                                                {appliedJobs.has(job.id) ? "Candidatura Enviada" : "Candidatar-me Agora"}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="text-center py-20 glass rounded-[2.5rem]">
+                                            <Icon name="inbox" size={48} className="mx-auto text-slate-700 mb-4" />
+                                            <p className="text-slate-500 font-bold">Nenhuma vaga encontrada para estes filtros.</p>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </section>
+
+                        {/* Sidebar Direita (Dicas e Stats) */}
+                        <aside className="hidden lg:block lg:col-span-3 space-y-6">
+                            <div className="glass p-6 rounded-[2rem]">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-500 mb-6 flex items-center">
+                                    <Icon name="zap" size={14} className="mr-2" /> Destaque Regional
+                                </h3>
+                                <div className="space-y-4">
+                                    <div className="p-3 bg-white/5 rounded-2xl border border-white/5">
+                                        <p className="text-xs font-bold mb-1">Cursos Gratuitos</p>
+                                        <p className="text-[10px] text-slate-500">Nova parceria com SENAI para residentes da região.</p>
+                                    </div>
+                                    <div className="p-3 bg-white/5 rounded-2xl border border-white/5">
+                                        <p className="text-xs font-bold mb-1">Mentoria Pro</p>
+                                        <p className="text-[10px] text-slate-500">Agende 15min com especialistas de carreira.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </aside>
+                    </main>
+
+                    {/* Notificação Toast */}
+                    {toast && (
+                        <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[100] animate-bounce">
+                            <div className="glass bg-blue-600 text-white px-8 py-3 rounded-2xl shadow-2xl font-bold text-sm border-none">
+                                {toast}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Modal Criar Vaga */}
+                    {showModal && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                            <div className="absolute inset-0 bg-black/90 backdrop-blur-md" onClick={() => setShowModal(false)}></div>
+                            <div className="relative glass w-full max-w-xl rounded-[2.5rem] p-8 border border-white/10 animate-fade-in">
+                                <h2 className="text-2xl font-black mb-2 uppercase tracking-tight">Anunciar Nova Oportunidade</h2>
+                                <p className="text-slate-500 text-xs mb-8 font-bold">Sua vaga será visível para todos os talentos da região.</p>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                                    <div className="space-y-1">
+                                        <label className="text-[10px] uppercase font-black text-slate-500 ml-2">Título do Cargo</label>
+                                        <input 
+                                            value={newJob.title}
+                                            onChange={e => setNewJob({...newJob, title: e.target.value})}
+                                            placeholder="Ex: Desenvolvedor Jr" 
+                                            className="w-full bg-slate-900/50 border border-white/5 rounded-xl p-4 text-sm outline-none focus:ring-1 focus:ring-blue-500" 
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-[10px] uppercase font-black text-slate-500 ml-2">Empresa</label>
+                                        <input 
+                                            value={newJob.company}
+                                            onChange={e => setNewJob({...newJob, company: e.target.value})}
+                                            placeholder="Nome da Empresa" 
+                                            className="w-full bg-slate-900/50 border border-white/5 rounded-xl p-4 text-sm outline-none focus:ring-1 focus:ring-blue-500" 
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-[10px] uppercase font-black text-slate-500 ml-2">Escolaridade Mínima</label>
+                                        <select 
+                                            value={newJob.education}
+                                            onChange={e => setNewJob({...newJob, education: e.target.value})}
+                                            className="w-full bg-slate-900/50 border border-white/5 rounded-xl p-4 text-sm outline-none focus:ring-1 focus:ring-blue-500"
+                                        >
+                                            <option>Ensino Médio</option>
+                                            <option>Licenciatura</option>
+                                            <option>Mestrado/Doutorado</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-[10px] uppercase font-black text-slate-500 ml-2">Localidade</label>
+                                        <input 
+                                            value={newJob.location}
+                                            onChange={e => setNewJob({...newJob, location: e.target.value})}
+                                            placeholder="Cidade ou Remoto" 
+                                            className="w-full bg-slate-900/50 border border-white/5 rounded-xl p-4 text-sm outline-none focus:ring-1 focus:ring-blue-500" 
+                                        />
+                                    </div>
+                                </div>
+                                
+                                <div className="space-y-1 mb-6">
+                                    <label className="text-[10px] uppercase font-black text-slate-500 ml-2">Descrição da Vaga</label>
+                                    <textarea 
+                                        value={newJob.description}
+                                        onChange={e => setNewJob({...newJob, description: e.target.value})}
+                                        placeholder="Descreva as responsabilidades e requisitos..." 
+                                        className="w-full bg-slate-900/50 border border-white/5 rounded-xl p-4 text-sm outline-none focus:ring-1 focus:ring-blue-500 min-h-[100px] resize-none"
+                                    ></textarea>
+                                </div>
+
+                                <div className="flex gap-4">
+                                    <button onClick={() => setShowModal(false)} className="flex-1 bg-white/5 py-4 rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-white/10 transition-all">Cancelar</button>
+                                    <button onClick={handleCreateJob} className="flex-[2] bg-blue-600 py-4 rounded-2xl font-bold uppercase tracking-widest text-xs shadow-lg shadow-blue-600/30 hover:bg-blue-500 transition-all">Anunciar Vaga</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
